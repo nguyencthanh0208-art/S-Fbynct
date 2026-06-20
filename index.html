@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Quản Lý Cá Nhân Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+            --card-bg: #fff;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --warning: #f39c12;
+            --invest: #9b59b6;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-color); display: flex; height: 100vh; overflow: hidden; }
+        
+        /* Sidebar Navigation */
+        .sidebar { width: 260px; background: var(--card-bg); padding: 20px; box-shadow: 2px 0 5px rgba(0,0,0,0.05); display: flex; flex-direction: column; overflow-y: auto;}
+        .sidebar h2 { color: var(--primary); margin-bottom: 20px; text-align: center; }
+        .nav-btn { background: none; border: none; padding: 12px 15px; margin-bottom: 8px; text-align: left; font-size: 15px; cursor: pointer; border-radius: 8px; transition: 0.3s; width: 100%; font-weight: 500;}
+        .nav-btn:hover, .nav-btn.active { background: var(--primary); color: white; }
+        .color-picker { margin-top: auto; padding: 15px; background: var(--bg-color); border-radius: 8px; text-align: center; font-size: 14px;}
+        
+        /* Main Content */
+        .main-content { flex: 1; padding: 30px; overflow-y: auto; }
+        .section { display: none; animation: fadeIn 0.3s ease-in; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Cards & Grids */
+        .card { background: var(--card-bg); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .grid-layout { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; } /* Cho phần chấm công */
+        
+        input, select, textarea, button { width: 100%; padding: 10px; margin-top: 5px; margin-bottom: 12px; border: 1px solid #ddd; border-radius: 6px; }
+        button.btn-primary { background: var(--primary); color: white; border: none; cursor: pointer; font-weight: bold; }
+        button.btn-primary:hover { opacity: 0.9; }
+        label { font-size: 13px; font-weight: bold; color: #555; }
+        
+        /* Lists */
+        .item-list { list-style: none; }
+        .item-list li { background: var(--bg-color); padding: 15px; margin-bottom: 10px; border-radius: 8px; border-left: 5px solid var(--primary); display: flex; justify-content: space-between; align-items: center;}
+        
+        /* Finance Cards */
+        .finance-card { text-align: center; padding: 20px; border-radius: 12px; color: white; }
+        .bg-success { background: var(--success); }
+        .bg-danger { background: var(--danger); }
+        .bg-primary { background: var(--primary); }
+        .bg-warning { background: var(--warning); }
+        .bg-invest { background: var(--invest); }
+
+        /* Calendar Styles for Timekeep */
+        .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .calendar-header button { width: auto; padding: 5px 15px; }
+        .calendar-days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: bold; margin-bottom: 10px; color: #666;}
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+        .calendar-cell { background: #fafafa; border: 1px solid #eee; border-radius: 6px; padding: 10px; min-height: 80px; cursor: pointer; transition: 0.2s; position: relative;}
+        .calendar-cell:hover { background: #e3f2fd; border-color: var(--primary); }
+        .calendar-cell.active { border: 2px solid var(--primary); background: #e3f2fd; }
+        .calendar-date-num { font-weight: bold; font-size: 14px; margin-bottom: 5px; display: block;}
+        .calendar-money { font-size: 12px; color: var(--success); font-weight: bold; word-break: break-all;}
+        
+        .time-group { font-weight: bold; color: var(--primary); margin-top: 20px; margin-bottom: 10px; border-bottom: 2px solid var(--primary); display: inline-block; }
+        .chart-container { height: 350px; width: 100%; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>My Space</h2>
+        <button class="nav-btn active" onclick="switchTab('schedule')">📅 Lịch Trình</button>
+        <button class="nav-btn" onclick="switchTab('diary')">📔 Nhật Kí</button>
+        <button class="nav-btn" onclick="switchTab('timekeep')">⏱️ Chấm Công</button>
+        <button class="nav-btn" onclick="switchTab('finance')">💰 Tài Chính</button>
+        <button class="nav-btn" onclick="switchTab('invest')">🏦 Tiết Kiệm & Đầu Tư</button>
+        <button class="nav-btn" onclick="switchTab('stats')">📊 Thống Kê</button>
+        
+        <div class="color-picker">
+            <label>Màu giao diện</label>
+            <input type="color" id="themeColor" value="#4a90e2" onchange="changeTheme()">
+        </div>
+    </div>
+
+    <div class="main-content">
+        
+        <!-- 1. LỊCH TRÌNH -->
+        <div id="schedule" class="section active">
+            <h2>Quản Lý Lịch Trình</h2>
+            <div class="card">
+                <h3>Thêm Lịch Trình Mới</h3>
+                <div class="grid-2">
+                    <div>
+                        <label>Tên công việc</label>
+                        <input type="text" id="taskName" placeholder="VD: Gặp khách hàng A">
+                        <label>Ngày thực hiện</label>
+                        <input type="date" id="taskDate">
+                    </div>
+                    <div>
+                        <label>Khung giờ</label>
+                        <div style="display: flex; gap: 10px;">
+                            <input type="time" id="taskStart" title="Giờ bắt đầu">
+                            <span style="line-height: 40px;">-</span>
+                            <input type="time" id="taskEnd" title="Giờ kết thúc">
+                        </div>
+                        <label>Lặp lại</label>
+                        <select id="taskRepeat">
+                            <option value="none">Không lặp lại</option>
+                            <option value="daily">Hằng ngày</option>
+                            <option value="weekly">Hằng tuần</option>
+                            <option value="monthly">Hằng tháng</option>
+                            <option value="yearly">Hằng năm</option>
+                        </select>
+                    </div>
+                </div>
+                <button class="btn-primary" onclick="addSchedule()">Thêm Lịch Trình</button>
+            </div>
+            <div class="card">
+                <h3>Danh sách lịch trình</h3>
+                <div id="scheduleList"></div>
+            </div>
+        </div>
+
+        <!-- 2. NHẬT KÍ -->
+        <div id="diary" class="section">
+            <h2>Nhật Kí Cá Nhân</h2>
+            <div class="card">
+                <label>Chọn ngày để xem/viết nhật kí:</label>
+                <input type="date" id="diaryDate" onchange="loadDiary()">
+                <textarea id="diaryContent" rows="12" placeholder="Hôm nay của bạn thế nào? Cảm xúc, bài học, kỷ niệm..."></textarea>
+                <button class="btn-primary" onclick="saveDiary()">Lưu Nhật Kí</button>
+            </div>
+        </div>
+
+        <!-- 3. CHẤM CÔNG (DẠNG LỊCH) -->
+        <div id="timekeep" class="section">
+            <h2>Chấm Công Lương</h2>
+            <div class="grid-layout">
+                <!-- Lịch bên trái -->
+                <div class="card">
+                    <div class="calendar-header">
+                        <button onclick="changeTkMonth(-1)">&#8592; Trước</button>
+                        <h3 id="tkMonthLabel">Tháng / Năm</h3>
+                        <button onclick="changeTkMonth(1)">Sau &#8594;</button>
+                    </div>
+                    <div class="calendar-days">
+                        <div>CN</div><div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div>
+                    </div>
+                    <div class="calendar-grid" id="tkCalendarGrid">
+                        <!-- Render bằng JS -->
+                    </div>
+                    <div style="margin-top: 15px;">
+                        <h3 style="color: var(--primary);">Tổng tháng này: <span id="tkMonthTotal">0</span> đ</h3>
+                    </div>
+                </div>
+                
+                <!-- Form nhập bên phải -->
+                <div>
+                    <div class="card">
+                        <h3>Nhập thông tin: <span id="tkSelectedDateStr">...</span></h3>
+                        <input type="hidden" id="tkDate">
+                        <label>Tên công việc</label>
+                        <input type="text" id="tkJob" placeholder="Tên công việc">
+                        <label>Tên khách hàng</label>
+                        <input type="text" id="tkClient" placeholder="Tên khách hàng (nếu có)">
+                        <label>Mục tiêu</label>
+                        <input type="text" id="tkGoal" placeholder="Mục tiêu công việc">
+                        <label>Số tiền kiếm được (VNĐ)</label>
+                        <input type="number" id="tkMoney" placeholder="Nhập số tiền">
+                        <label>Ghi chú</label>
+                        <textarea id="tkNote" placeholder="Ghi chú thêm" rows="3"></textarea>
+                        <button class="btn-primary" onclick="saveTimekeep()">Lưu Chấm Công</button>
+                    </div>
+                    <div class="card">
+                        <h3>Lịch sử lương tháng trước</h3>
+                        <ul class="item-list" id="tkHistory"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. TÀI CHÍNH -->
+        <div id="finance" class="section">
+            <h2>Quản Lý Tài Chính (Thu / Chi)</h2>
+            <div class="card finance-card bg-primary" style="margin-bottom: 20px;">
+                <h3>Số Tiền Còn Lại (Thực Tế)</h3>
+                <h1 id="finBalance" style="font-size: 36px; margin: 10px 0;">0 VNĐ</h1>
+                <p>Tính từ tổng Tiền Vào - Tổng Tiền Ra</p>
+            </div>
+
+            <div class="card grid-2">
+                <div>
+                    <h3 style="color: var(--success)">+ Thêm Tiền Vào</h3>
+                    <input type="text" id="incName" placeholder="Tên khoản thu">
+                    <input type="text" id="incSource" placeholder="Nguồn (Từ đâu?)">
+                    <input type="number" id="incAmount" placeholder="Số tiền">
+                    <input type="text" id="incNote" placeholder="Ghi chú">
+                    <button class="btn-primary" style="background: var(--success);" onclick="addFinance('income')">Lưu Thu Nhập</button>
+                </div>
+                <div>
+                    <h3 style="color: var(--danger)">- Thêm Tiền Ra</h3>
+                    <input type="text" id="expName" placeholder="Tên khoản chi">
+                    <input type="text" id="expPurpose" placeholder="Mục đích">
+                    <input type="number" id="expAmount" placeholder="Số tiền">
+                    <input type="text" id="expNote" placeholder="Ghi chú">
+                    <button class="btn-primary" style="background: var(--danger);" onclick="addFinance('expense')">Lưu Chi Tiêu</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Lịch sử giao dịch Thu/Chi</h3>
+                <ul class="item-list" id="financeList"></ul>
+            </div>
+        </div>
+
+        <!-- 5. TIẾT KIỆM & ĐẦU TƯ -->
+        <div id="invest" class="section">
+            <h2>Tiết Kiệm & Đầu Tư</h2>
+            <p style="margin-bottom: 20px; color: #666;">*Khu vực này tách biệt hoàn toàn khỏi số dư tài chính chi tiêu hàng ngày.</p>
+            
+            <div class="card grid-3">
+                <!-- Quỹ khẩn cấp -->
+                <div>
+                    <h3 style="color: var(--danger)">Quỹ Khẩn Cấp</h3>
+                    <label>Tên quỹ</label>
+                    <input type="text" id="emName" placeholder="VD: Quỹ y tế, Dự phòng">
+                    <label>Số tiền (VNĐ)</label>
+                    <input type="number" id="emAmount">
+                    <label>Mục đích</label>
+                    <input type="text" id="emPurpose">
+                    <div style="display:flex; gap:10px;">
+                        <div style="width: 50%;"><label>Từ ngày</label><input type="date" id="emStart"></div>
+                        <div style="width: 50%;"><label>Đến ngày</label><input type="date" id="emEnd"></div>
+                    </div>
+                    <button class="btn-primary" style="background: var(--danger)" onclick="addInvestment('emergency')">Thêm Quỹ</button>
+                </div>
+
+                <!-- Tiết kiệm mục tiêu -->
+                <div>
+                    <h3 style="color: var(--warning)">Tiết Kiệm Mục Tiêu</h3>
+                    <label>Tên mục tiêu</label>
+                    <input type="text" id="tgName" placeholder="VD: Mua xe, Cưới xin">
+                    <label>Số tiền (VNĐ)</label>
+                    <input type="number" id="tgAmount">
+                    <label>Mục đích</label>
+                    <input type="text" id="tgPurpose">
+                    <div style="display:flex; gap:10px;">
+                        <div style="width: 50%;"><label>Từ ngày</label><input type="date" id="tgStart"></div>
+                        <div style="width: 50%;"><label>Đến ngày</label><input type="date" id="tgEnd"></div>
+                    </div>
+                    <button class="btn-primary" style="background: var(--warning)" onclick="addInvestment('target')">Thêm Mục Tiêu</button>
+                </div>
+
+                <!-- Đầu tư -->
+                <div>
+                    <h3 style="color: var(--invest)">Đầu Tư Dài Hạn</h3>
+                    <label>Tên danh mục</label>
+                    <input type="text" id="ivName" placeholder="VD: Chứng khoán, Vàng">
+                    <label>Số tiền (VNĐ)</label>
+                    <input type="number" id="ivAmount">
+                    <label>Mục đích quỹ</label>
+                    <input type="text" id="ivPurpose">
+                    <button class="btn-primary" style="background: var(--invest)" onclick="addInvestment('invest')">Thêm Đầu Tư</button>
+                </div>
+            </div>
+
+            <!-- Hiển thị danh sách -->
+            <div class="grid-3">
+                <div class="card">
+                    <h3 style="color: var(--danger)">Danh sách Khẩn Cấp (<span id="emTotal">0</span>đ)</h3>
+                    <ul class="item-list" id="listEmergency"></ul>
+                </div>
+                <div class="card">
+                    <h3 style="color: var(--warning)">Danh sách Mục Tiêu (<span id="tgTotal">0</span>đ)</h3>
+                    <ul class="item-list" id="listTarget"></ul>
+                </div>
+                <div class="card">
+                    <h3 style="color: var(--invest)">Danh sách Đầu Tư (<span id="ivTotal">0</span>đ)</h3>
+                    <ul class="item-list" id="listInvest"></ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. THỐNG KÊ -->
+        <div id="stats" class="section">
+            <h2>Thống Kê Tài Chính</h2>
+            <div class="card">
+                <div class="chart-container">
+                    <canvas id="financeChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. QUẢN LÝ DỮ LIỆU LOCAL STORAGE ---
+        let appData = JSON.parse(localStorage.getItem('mySystemDataPro')) || {
+            schedules: [],
+            diary: {},
+            timekeep: {}, // { "yyyy-mm-dd": { job, client, goal, money, note } }
+            finance: { income: [], expense: [] },
+            investments: { emergency: [], target: [], invest: [] },
+            settings: { color: '#4a90e2' }
+        };
+
+        function saveData() {
+            localStorage.setItem('mySystemDataPro', JSON.stringify(appData));
+            renderAll();
+        }
+
+        // --- 2. ĐIỀU HƯỚNG & GIAO DIỆN ---
+        function switchTab(tabId) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            event.target.classList.add('active');
+            
+            if(tabId === 'stats') renderChart();
+            if(tabId === 'timekeep') renderTkCalendar();
+            if(tabId === 'diary') {
+                document.getElementById('diaryDate').value = new Date().toISOString().split('T')[0];
+                loadDiary();
+            }
+        }
+
+        function changeTheme() {
+            let color = document.getElementById('themeColor').value;
+            document.documentElement.style.setProperty('--primary', color);
+            appData.settings.color = color;
+            saveData();
+        }
+
+        // Khởi tạo
+        document.documentElement.style.setProperty('--primary', appData.settings.color);
+        document.getElementById('themeColor').value = appData.settings.color;
+        if (Notification.permission !== "granted" && Notification.permission !== "denied") Notification.requestPermission();
+
+        // --- 3. LỊCH TRÌNH ---
+        function addSchedule() {
+            let name = document.getElementById('taskName').value;
+            let date = document.getElementById('taskDate').value;
+            let start = document.getElementById('taskStart').value;
+            let end = document.getElementById('taskEnd').value;
+            let repeat = document.getElementById('taskRepeat').value;
+
+            if(!name || !date || !start || !end) return alert("Vui lòng điền đủ thông tin!");
+
+            appData.schedules.push({
+                id: Date.now(), name, date, start, end, repeat, 
+                completed: false, points: 0, notes: ""
+            });
+            
+            document.getElementById('taskName').value = ''; // clear
+            saveData();
+            
+            // Notification logic
+            let taskTime = new Date(`${date}T${start}`).getTime();
+            let now = new Date().getTime();
+            if(taskTime > now && Notification.permission === "granted") {
+                setTimeout(() => {
+                    new Notification("Đến giờ rồi!", { body: `Lịch trình: ${name} (${start} - ${end})` });
+                }, taskTime - now);
+            }
+        }
+
+        function completeTask(id) {
+            let points = prompt("Chấm điểm cho công việc này (1-10):");
+            let notes = prompt("Ghi chú cho công việc đã làm:");
+            let task = appData.schedules.find(t => t.id === id);
+            if(task) {
+                task.completed = true;
+                task.points = points || 0;
+                task.notes = notes || "";
+                saveData();
+            }
+        }
+
+        // --- 4. NHẬT KÍ ---
+        function loadDiary() {
+            let date = document.getElementById('diaryDate').value;
+            document.getElementById('diaryContent').value = appData.diary[date] || "";
+        }
+        
+        function saveDiary() {
+            let date = document.getElementById('diaryDate').value;
+            if(!date) return alert("Vui lòng chọn ngày!");
+            appData.diary[date] = document.getElementById('diaryContent').value;
+            saveData();
+            alert("Đã lưu nhật kí!");
+        }
+
+        // --- 5. CHẤM CÔNG (LỊCH) ---
+        let currentTkDate = new Date(); // Biến lưu tháng/năm đang xem trên lịch
+
+        function changeTkMonth(dir) {
+            currentTkDate.setMonth(currentTkDate.getMonth() + dir);
+            renderTkCalendar();
+        }
+
+        function renderTkCalendar() {
+            let year = currentTkDate.getFullYear();
+            let month = currentTkDate.getMonth();
+            document.getElementById('tkMonthLabel').innerText = `Tháng ${month + 1} / ${year}`;
+            
+            let firstDay = new Date(year, month, 1).getDay();
+            let daysInMonth = new Date(year, month + 1, 0).getDate();
+            
+            let grid = document.getElementById('tkCalendarGrid');
+            grid.innerHTML = "";
+            let totalMonthMoney = 0;
+
+            // Ô trống đầu tháng
+            for(let i = 0; i < firstDay; i++) {
+                grid.innerHTML += `<div class="calendar-cell" style="background: transparent; border: none;"></div>`;
+            }
+
+            // Các ngày trong tháng
+            for(let d = 1; d <= daysInMonth; d++) {
+                let dateStr = `${year}-${String(month+1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                let data = appData.timekeep[dateStr];
+                let moneyText = "";
+                
+                if(data && data.money) {
+                    moneyText = `+${data.money.toLocaleString()}đ`;
+                    totalMonthMoney += parseFloat(data.money);
+                }
+
+                let isToday = dateStr === new Date().toISOString().split('T')[0] ? 'active' : '';
+
+                grid.innerHTML += `
+                    <div class="calendar-cell ${isToday}" onclick="selectTkDate('${dateStr}')" id="cell-${dateStr}">
+                        <span class="calendar-date-num">${d}</span>
+                        <div class="calendar-money">${moneyText}</div>
+                    </div>
+                `;
+            }
+            document.getElementById('tkMonthTotal').innerText = totalMonthMoney.toLocaleString();
+            
+            // Chọn ngày hôm nay mặc định nếu mới mở
+            let todayStr = new Date().toISOString().split('T')[0];
+            if (todayStr.startsWith(`${year}-${String(month+1).padStart(2, '0')}`)) {
+                selectTkDate(todayStr);
+            }
+        }
+
+        function selectTkDate(dateStr) {
+            // Đổi màu active
+            document.querySelectorAll('.calendar-cell').forEach(c => c.style.borderColor = '#eee');
+            let cell = document.getElementById(`cell-${dateStr}`);
+            if(cell) cell.style.borderColor = 'var(--primary)';
+
+            document.getElementById('tkSelectedDateStr').innerText = dateStr;
+            document.getElementById('tkDate').value = dateStr;
+
+            // Load data nếu có
+            let data = appData.timekeep[dateStr] || { job:'', client:'', goal:'', money:'', note:'' };
+            document.getElementById('tkJob').value = data.job;
+            document.getElementById('tkClient').value = data.client;
+            document.getElementById('tkGoal').value = data.goal;
+            document.getElementById('tkMoney').value = data.money;
+            document.getElementById('tkNote').value = data.note;
+        }
+
+        function saveTimekeep() {
+            let date = document.getElementById('tkDate').value;
+            if(!date) return alert("Vui lòng chọn ngày trên lịch!");
+
+            appData.timekeep[date] = {
+                job: document.getElementById('tkJob').value,
+                client: document.getElementById('tkClient').value,
+                goal: document.getElementById('tkGoal').value,
+                money: parseFloat(document.getElementById('tkMoney').value) || 0,
+                note: document.getElementById('tkNote').value
+            };
+            saveData();
+            renderTkCalendar();
+        }
+
+        // --- 6. TÀI CHÍNH ---
+        function addFinance(type) {
+            let entry = { id: Date.now(), date: new Date().toISOString().split('T')[0] };
+            if(type === 'income') {
+                entry.name = document.getElementById('incName').value;
+                entry.source = document.getElementById('incSource').value;
+                entry.amount = parseFloat(document.getElementById('incAmount').value) || 0;
+                entry.note = document.getElementById('incNote').value;
+            } else {
+                entry.name = document.getElementById('expName').value;
+                entry.purpose = document.getElementById('expPurpose').value;
+                entry.amount = parseFloat(document.getElementById('expAmount').value) || 0;
+                entry.note = document.getElementById('expNote').value;
+            }
+
+            if(!entry.name || !entry.amount) return alert("Vui lòng nhập tên và số tiền!");
+            appData.finance[type].push(entry);
+            saveData();
+            
+            // Xoá input
+            document.querySelectorAll('#finance input').forEach(i => i.value = '');
+        }
+
+        // --- 7. TIẾT KIỆM & ĐẦU TƯ ---
+        function addInvestment(type) {
+            let entry = { id: Date.now() };
+            if(type === 'emergency') {
+                entry.name = document.getElementById('emName').value;
+                entry.amount = parseFloat(document.getElementById('emAmount').value) || 0;
+                entry.purpose = document.getElementById('emPurpose').value;
+                entry.start = document.getElementById('emStart').value;
+                entry.end = document.getElementById('emEnd').value;
+            } else if(type === 'target') {
+                entry.name = document.getElementById('tgName').value;
+                entry.amount = parseFloat(document.getElementById('tgAmount').value) || 0;
+                entry.purpose = document.getElementById('tgPurpose').value;
+                entry.start = document.getElementById('tgStart').value;
+                entry.end = document.getElementById('tgEnd').value;
+            } else if(type === 'invest') {
+                entry.name = document.getElementById('ivName').value;
+                entry.amount = parseFloat(document.getElementById('ivAmount').value) || 0;
+                entry.purpose = document.getElementById('ivPurpose').value;
+            }
+
+            if(!entry.name || !entry.amount) return alert("Vui lòng nhập tên và số tiền!");
+            appData.investments[type].push(entry);
+            saveData();
+            
+            // Xoá input
+            document.querySelectorAll('#invest input').forEach(i => i.value = '');
+        }
+
+        // --- 8. RENDER TẤT CẢ DỮ LIỆU ---
+        function renderAll() {
+            // Render Lịch Trình
+            let schedList = document.getElementById('scheduleList');
+            schedList.innerHTML = "";
+            let sortedSchedules = [...appData.schedules].sort((a,b) => new Date(`${a.date}T${a.start}`) - new Date(`${b.date}T${b.start}`));
+            
+            let currentGroup = "";
+            const days = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+            
+            sortedSchedules.forEach(task => {
+                let dateObj = new Date(task.date);
+                let dayStr = `${days[dateObj.getDay()]}, ${dateObj.getDate()}/${dateObj.getMonth()+1}/${dateObj.getFullYear()}`;
+                
+                if(dayStr !== currentGroup) {
+                    schedList.innerHTML += `<div class="time-group">${dayStr}</div>`;
+                    currentGroup = dayStr;
+                }
+
+                schedList.innerHTML += `
+                    <li>
+                        <div>
+                            <strong>${task.start} - ${task.end} : ${task.name}</strong> 
+                            ${task.repeat !== 'none' ? '🔄' : ''} <br>
+                            <small>${task.completed ? `✅ Đã làm | Điểm: ${task.points} | Ghi chú: ${task.notes}` : '⏳ Chờ thực hiện'}</small>
+                        </div>
+                        ${!task.completed ? `<button style="width: auto; padding: 5px 10px; margin:0;" onclick="completeTask(${task.id})">Xong</button>` : ''}
+                    </li>
+                `;
+            });
+
+            // Lịch sử lương (Tính theo tháng từ appData.timekeep)
+            let historyMap = {};
+            let currentMonthStr = new Date().toISOString().substring(0,7);
+            for(let date in appData.timekeep) {
+                let month = date.substring(0,7);
+                if(month !== currentMonthStr) {
+                    if(!historyMap[month]) historyMap[month] = 0;
+                    historyMap[month] += appData.timekeep[date].money || 0;
+                }
+            }
+            let tkHistory = document.getElementById('tkHistory');
+            tkHistory.innerHTML = "";
+            Object.keys(historyMap).sort().reverse().forEach(m => {
+                tkHistory.innerHTML += `<li>Tháng ${m}: <strong>${historyMap[m].toLocaleString()} VNĐ</strong></li>`;
+            });
+
+            // Render Tài Chính Balance
+            let totalInc = appData.finance.income.reduce((sum, item) => sum + item.amount, 0);
+            let totalExp = appData.finance.expense.reduce((sum, item) => sum + item.amount, 0);
+            document.getElementById('finBalance').innerText = (totalInc - totalExp).toLocaleString() + " VNĐ";
+
+            let finList = document.getElementById('financeList');
+            finList.innerHTML = "";
+            let allFin = [
+                ...appData.finance.income.map(i => ({...i, type: 'Thu (+)', color: 'var(--success)'})),
+                ...appData.finance.expense.map(e => ({...e, type: 'Chi (-)', color: 'var(--danger)'}))
+            ].sort((a,b) => b.id - a.id);
+
+            allFin.forEach(item => {
+                finList.innerHTML += `
+                    <li style="border-left-color: ${item.color}">
+                        <div>
+                            <strong>${item.name}</strong> <small>(${item.date})</small><br>
+                            <small>${item.type} | ${item.note || ''}</small>
+                        </div>
+                        <strong style="color: ${item.color}">${item.amount.toLocaleString()} đ</strong>
+                    </li>
+                `;
+            });
+
+            // Render Đầu Tư
+            let emTotal = 0, tgTotal = 0, ivTotal = 0;
+            
+            document.getElementById('listEmergency').innerHTML = appData.investments.emergency.map(i => {
+                emTotal += i.amount;
+                return `<li><div><strong>${i.name}</strong><br><small>${i.start} -> ${i.end} | ${i.purpose}</small></div> <strong>${i.amount.toLocaleString()}đ</strong></li>`;
+            }).join('');
+            
+            document.getElementById('listTarget').innerHTML = appData.investments.target.map(i => {
+                tgTotal += i.amount;
+                return `<li><div><strong>${i.name}</strong><br><small>${i.start} -> ${i.end} | ${i.purpose}</small></div> <strong>${i.amount.toLocaleString()}đ</strong></li>`;
+            }).join('');
+            
+            document.getElementById('listInvest').innerHTML = appData.investments.invest.map(i => {
+                ivTotal += i.amount;
+                return `<li><div><strong>${i.name}</strong><br><small>${i.purpose}</small></div> <strong>${i.amount.toLocaleString()}đ</strong></li>`;
+            }).join('');
+
+            document.getElementById('emTotal').innerText = emTotal.toLocaleString();
+            document.getElementById('tgTotal').innerText = tgTotal.toLocaleString();
+            document.getElementById('ivTotal').innerText = ivTotal.toLocaleString();
+        }
+
+        // --- 9. BIỂU ĐỒ CHART.JS ---
+        let myChart;
+        function renderChart() {
+            let ctx = document.getElementById('financeChart').getContext('2d');
+            let monthlyData = {};
+            
+            [...appData.finance.income].forEach(item => {
+                let m = item.date.substring(0, 7);
+                if(!monthlyData[m]) monthlyData[m] = { inc: 0, exp: 0 };
+                monthlyData[m].inc += item.amount;
+            });
+            [...appData.finance.expense].forEach(item => {
+                let m = item.date.substring(0, 7);
+                if(!monthlyData[m]) monthlyData[m] = { inc: 0, exp: 0 };
+                monthlyData[m].exp += item.amount;
+            });
+
+            let labels = Object.keys(monthlyData).sort();
+            let incData = labels.map(l => monthlyData[l].inc);
+            let expData = labels.map(l => monthlyData[l].exp);
+
+            if(myChart) myChart.destroy();
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: 'Tiền Vào', data: incData, backgroundColor: '#2ecc71' },
+                        { label: 'Tiền Ra', data: expData, backgroundColor: '#e74c3c' }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        // Chạy lần đầu
+        renderAll();
+        // Load lịch khi mở web (ẩn background, nhưng set HTML sẵn)
+        renderTkCalendar();
+    </script>
+</body>
+</html>
